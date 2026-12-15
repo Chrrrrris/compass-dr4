@@ -833,7 +833,7 @@ function select(i, observatory) {
       epochPlots(i, DP.epoch);
     }
   });
-  $('#dmsg').innerHTML = [dataLacking(i), CAT.footprint[i] ? `In the ${CAT.footprint[i]} footprint` : 'Outside the NEID and HARPS footprints', CAT.flags_text[i] ? `<span class="warn">Gaia warnings: ${CAT.flags_text[i]}</span>` : '', CAT.exo_tables[i] ? `In ${CAT.exo_tables[i]}` : '', warnFit(i)].filter(Boolean).join('  ·  ');
+  $('#dmsg').innerHTML = [dataLacking(i), CAT.flags_text[i] ? `<span class="warn">Gaia warnings: ${CAT.flags_text[i]}</span>` : '', CAT.exo_tables[i] ? `In ${CAT.exo_tables[i]}` : '', warnFit(i)].filter(Boolean).join('  ·  ');
 }
 function closeDetail() { if (S.sel < 0) return; S.sel = -1; document.body.classList.remove('has-detail'); hint(); refresh({ selectionOnly: true }); }
 // stars whose page is incomplete: K1A0 rows added for the gold-sample cuts (light rows: gaia_source, masses and orbit only), or rows
