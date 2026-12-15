@@ -11,6 +11,8 @@ while; the browser keeps it for later visits. The page uses about 1 GB of memory
 
 ## Using it
 
+The header's top right credits the app: created by [Le-Chris Wang](https://astrochriswang.com) and the Princeton Gaia DR4 team.
+
 - **Search**: a star's name, any of its SIMBAD identifiers (HD, HIP, TIC, 2MASS, ...), its Gaia DR2, DR3 or DR4 source ID, or a TOI.
   Case and spaces don't matter.
 - **Show** picks the sample (the parent sample or one of its three parts); **ⓘ** next to it says how the parent sample is cut from Gaia DR4.
