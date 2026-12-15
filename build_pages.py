@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Build the GitHub Pages site of the COMPASS Gaia DR4 web app in site/: the app's code (this folder) and its data folder.
+"""Build the GitHub Pages site of the Gaia DR4 planet-candidates web app in site/: the app's code (this folder) and its data folder.
 
 GitHub warns about files over 50 MB and refuses files over 100 MB, and the catalogue (data/catalog/catalog.js) is about 270 MB.
 The site therefore holds the catalogue as pieces, catalog_00.js, catalog_01.js, ..., each a group of whole columns of at most
 --chunk-mb MB, and index.html loads them in order where it loaded catalog.js. Each piece adds its columns to window.CAT, so the
 page sees the same catalogue, with the columns in the same order. Every other file is copied as it is.
+
+The site carries no project name: the build's index.html names the app (application-name, COMPASS in the team's build) in a meta
+tag, the title and the heading, and this script takes it out of all three, in this folder's index.html too. app.js reads the meta
+tag, so the CSV header and file names follow. The script stops if the name is still in any file of the site.
 
   python3 build_pages.py --data <the app's data folder>     # e.g. ../release_day/output/dr4/day1/webapp/data
   ./publish_pages.sh <the app's data folder>                # builds site/ and pushes it to the gh-pages branch
@@ -19,6 +23,21 @@ HERE = Path(__file__).resolve().parent
 CODE = sorted(p.name for p in HERE.iterdir() if p.is_file() and p.suffix in (".html", ".js", ".css"))
 TAG = re.compile(r'<script src="data/catalog/catalog\.js(\?v=[^"]*)?"></script>')
 GITHUB_WARN_MB, PAGES_SITE_MB = 50, 1000
+NAME_TAG = re.compile(r'<meta name="application-name" content="([^"]*)">')
+
+
+def without_name(html):
+    """(index.html without the app's name in its meta tag, title and heading; the name it had)."""
+    m = NAME_TAG.search(html)
+    if not m: sys.exit("index.html has no <meta name=\"application-name\"> tag")
+    name = m.group(1)
+    if not name: return html, name
+    for pat, new in ((re.escape(m.group(0)), '<meta name="application-name" content="">'),
+                     (rf'<title>{re.escape(name)}: ', '<title>'),
+                     (rf'<h1>{re.escape(name)} <span>([^<]*)</span></h1>', r'<h1>\1</h1>')):
+        html, n = re.subn(pat, new, html)
+        if n != 1: sys.exit(f"index.html: expected one {pat!r}, found {n}")
+    return html, name
 
 
 def columns(text):
@@ -53,7 +72,9 @@ def main():
     if out.exists(): shutil.rmtree(out)
     out.mkdir(parents=True)
 
-    for name in CODE: shutil.copy2(HERE / name, out / name)
+    html, name = without_name((HERE / "index.html").read_text(encoding="utf-8"))
+    if name: (HERE / "index.html").write_text(html, encoding="utf-8")                # main holds the site's code as served
+    for f in CODE: shutil.copy2(HERE / f, out / f)
     def link(src, dst):                                                  # hard links when possible: no second copy on disk
         try: os.link(src, dst)
         except OSError: shutil.copy2(src, dst)
@@ -69,8 +90,8 @@ def main():
     if cur: parts.append(cur)
     names = []
     for k, items in enumerate(parts):
-        name = f"catalog_{k:02d}.js"; names.append(name)
-        (out / "data" / "catalog" / name).write_text("Object.assign(window.CAT = window.CAT || {}, {" + ",".join(items) + "});\n", encoding="utf-8")
+        piece = f"catalog_{k:02d}.js"; names.append(piece)
+        (out / "data" / "catalog" / piece).write_text("Object.assign(window.CAT = window.CAT || {}, {" + ",".join(items) + "});\n", encoding="utf-8")
 
     html = (out / "index.html").read_text(encoding="utf-8"); m = TAG.search(html)
     if not m: sys.exit("index.html has no <script> tag for data/catalog/catalog.js")
@@ -84,6 +105,8 @@ def main():
           f"{', '.join(f'{(out / 'data' / 'catalog' / n).stat().st_size / 1e6:.0f}' for n in names)} MB")
     if big: print(f"WARNING: over {GITHUB_WARN_MB} MB (GitHub warns; it refuses 100 MB): " + ", ".join(str(p.relative_to(out)) for p in big))
     if total > PAGES_SITE_MB: print(f"WARNING: {total:.0f} MB is over GitHub Pages' {PAGES_SITE_MB} MB limit for a site")
+    if name and (left := [str(p.relative_to(out)) for p in files if p.suffix in (".html", ".js", ".css", ".txt") and name in p.read_text(encoding="utf-8")]):
+        sys.exit(f"{name} is still in the site: " + ", ".join(left))
 
 
 if __name__ == "__main__":

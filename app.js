@@ -27,13 +27,14 @@ const COLORBY = {
 };
 const isAsoi = i => /Gaia-ASOI/.test(CAT.gaia_candidate_id?.[i] || '');                       // Gaia's published astrometric candidates (exoplanet table)
 const hasFit = META.n_fit > 0.3 * Math.max(1, Array.from({ length: N }, (_, i) => isAsoi(i)).filter(Boolean).length);          // before the epoch fits are ready, color by Gaia's significance
-const FILTER_DEFAULTS = { archiveReview: false, arvInst: '', color: hasFit ? 'dchi2_scaled' : 'significance', orbit: 'gaia', set: CAT.in_exo_catalog ? 'exo' : 'parent', decmin: NaN, decmax: NaN, custom: null, customName: '' };
+const FILTER_DEFAULTS = { archiveReview: false, arvInst: '', color: hasFit ? 'dchi2_scaled' : 'significance', set: CAT.in_exo_catalog ? 'exo' : 'parent', decmin: NaN, decmax: NaN, custom: null, customName: '' };
 const S = { sel: -1, ...FILTER_DEFAULTS, limits: {}, flags: {}, followSite: 'mko', followUsableOnly: false };
 const baseMask = new Uint8Array(N), mask = new Uint8Array(N), bin = new Int16Array(N), refs = { known: new Uint8Array(N), toi: new Uint8Array(N), rv: new Uint8Array(N) };
 const cbar = () => { const c = COLORBY[S.color]; return { lut: ramp, label: c.label, min: c.min, max: c.max, ticks: c.ticks }; };
-function orbit(src = S.orbit) {
-  return src === 'fit' ? { P: A('f_P'), e: A('f_e'), m: A('f_m2_p50'), lo: A('f_m2_p16'), hi: A('f_m2_p84'), k: A('f_K1'), a: A('f_sma_au'), a0: A('f_a0') }
-    : { P: A('period'), e: A('eccentricity'), m: A('gaia_m2_p50'), lo: A('gaia_m2_p16'), hi: A('gaia_m2_p84'), k: A('gaia_k1_ms'), a: A('gaia_sma_au'), a0: A('a0_mas') };
+// the orbit that the population plots, their captions, the tooltips and the cross-match table show: Gaia's catalogue solution
+// (our fits cover only the stars with epoch astrometry and appear on each star's page)
+function orbit() {
+  return { P: A('period'), e: A('eccentricity'), m: A('gaia_m2_p50'), lo: A('gaia_m2_p16'), hi: A('gaia_m2_p84'), k: A('gaia_k1_ms'), a: A('gaia_sma_au'), a0: A('a0_mas') };
 }
 const inSet = key => i => !CAT[key] || CAT[key][i] === 1 || CAT[key][i] === true;
 const SETS = {                                                        // the parent sample and its parts (user, 11 Dec 2026)
@@ -259,8 +260,7 @@ function orbitCoverage(period, quantity, logQuantity = false) {
   for (let i = 0; i < N; i++) {
     if (mask[i] && fin(period[i]) && period[i] > 0 && fin(quantity[i]) && (!logQuantity || quantity[i] > 0)) count++;
   }
-  const source = S.orbit === 'gaia' ? 'the Gaia catalogue' : 'our epoch fits';
-  return `${count.toLocaleString()} of ${S.n.toLocaleString()} selected stars have both values from ${source}.`;
+  return `${count.toLocaleString()} of ${S.n.toLocaleString()} selected stars have both values from the Gaia catalogue.`;
 }
 function populationOrbitRange(key, defaults) {
   if (S.set !== 'parent') return defaults;
@@ -276,7 +276,7 @@ function populationOrbitRange(key, defaults) {
 function resetOnFullOrbitView(plot) {
   let view;
   return () => {
-    const next = S.set === 'parent' ? S.orbit : '';
+    const next = S.set === 'parent';
     if (view !== next) {
       view = next;
       plot.view = null;
@@ -294,7 +294,7 @@ panel('Population', 'mp', 'Mass and period', () => {
 });
 panel('Population', 'ep', 'Eccentricity and period', () => {
   const { P, e } = orbit();
-  return `<b>Eccentricity and period.</b> ${orbitCoverage(P, e)} Grey points show known planets. ${S.orbit === 'fit' ? 'Fits that reach the upper bound <i>e</i> = 0.95 have unconstrained eccentricity.' : ''}`;
+  return `<b>Eccentricity and period.</b> ${orbitCoverage(P, e)} Grey points show known planets.`;
 }, p => {
   const pl = p.plot({ marg: true, cbar, legendPos: 'tl', x: { label: 'Orbital period (d)', log: true, range: () => populationOrbitRange('P', [1, 2e4]) },
     y: { label: 'Eccentricity', range: [0, 1] }, onPick: pick, tip: tipAny });
@@ -517,7 +517,7 @@ function joinedRows(sel) {
   const cols = [...JCOLS.base, ...src.flatMap(x => JCOLS[x])];
   return { rows, cols };
 }
-panel('Cross-match', 'xtab', 'Matched systems', () => S.xsel && S.xsel.size ? `<b>Joined table</b> of the selected lists (${[...S.xsel].sort((a, b) => a - b).map(k => XLISTS[k][0]).join('; ')}): the Gaia star (and our fit) on the left, then the matched rows of each selected table. One row per matched entry, so a star with two known planets and two TOIs gives four rows. Click a row to see the star; click a heading to sort; CSV saves this table.` : `<b>Stars shown that are in a cross-match list.</b> RV rms: scatter of the archival RVs, and the scatter that the ${S.orbit === 'gaia' ? 'Gaia catalogue' : 'fitted'} orbit predicts at the same times. Click a row to see the star; click a heading to sort.`, p => {
+panel('Cross-match', 'xtab', 'Matched systems', () => S.xsel && S.xsel.size ? `<b>Joined table</b> of the selected lists (${[...S.xsel].sort((a, b) => a - b).map(k => XLISTS[k][0]).join('; ')}): the Gaia star (and our fit) on the left, then the matched rows of each selected table. One row per matched entry, so a star with two known planets and two TOIs gives four rows. Click a row to see the star; click a heading to sort; CSV saves this table.` : `<b>Stars shown that are in a cross-match list.</b> RV rms: scatter of the archival RVs, and the scatter that the Gaia catalogue orbit predicts at the same times. Click a row to see the star; click a heading to sort.`, p => {
   let key = 4, dir = -1, jk = 5, jd = -1; return () => {
     if (S.xsel && S.xsel.size) {
       const { rows, cols } = joinedRows([...S.xsel].sort((a, b) => a - b)), isNum = k => cols[k - 1][1] !== 's';
@@ -541,7 +541,7 @@ panel('Cross-match', 'xtab', 'Matched systems', () => S.xsel && S.xsel.size ? `<
       const years = fin(A('rv_first')[i]) ? `${Math.floor(A('rv_first')[i])}–${Math.floor(A('rv_last')[i])}` : '';
       return [i, CAT.name[i], A('g_mag')[i], o.P[i], A('f_dchi2_scaled')[i], o.m[i], ...inclinationValues(i),
         planets.map(q => q.pl_name.replace(q.hostname, '').trim() || q.pl_name).join(' '), tois,
-        A('harps_nights')[i] || NaN, A('hires_nights')[i] || NaN, years, A('rvt_obs')[i], A('rvt_pred_' + S.orbit)[i], CAT.footprint[i]];
+        A('harps_nights')[i] || NaN, A('hires_nights')[i] || NaN, years, A('rvt_obs')[i], A('rvt_pred_gaia')[i], CAT.footprint[i]];
     });
     rows.sort((a, b) => {
       const u = a[key], v = b[key];
@@ -1363,7 +1363,6 @@ function filters() {
   const decIn = (key, placeholder) => { const input = el('input', { type: 'number', step: 'any', min: -90, max: 90, placeholder, className: 'dec-input' }); input.oninput = () => { S[key] = input.valueAsNumber; applyFilter(); }; return input; };
   const decmin = decIn('decmin', '−90'), decmax = decIn('decmax', '+90');
   const col = selectState('color', Object.entries(COLORBY).map(([key, v]) => [key, v.text]));
-  const orb = selectState('orbit', [['gaia', 'Gaia catalogue'], ['fit', 'Our one-companion fit']]);
   const [shared, limits] = sharedGroup(), crit = critFilters();
   const groups = FLAG_GROUPS.map(([heading, flags]) => filterGroup(heading, ...flags.map(([key, label, , nullable]) => {
     const options = [['', 'Any'], ['yes', 'Yes'], ['no', 'No']];
@@ -1388,14 +1387,14 @@ function filters() {
       else if (input.type !== 'radio') input.value = '';
     }
     syncCriteria();
-    for (const [key, input] of Object.entries({ set, color: col, orbit: orb })) input.value = S[key];
+    for (const [key, input] of Object.entries({ set, color: col })) input.value = S[key];
     decmin.value = ''; decmax.value = '';
     applyFilter();
   };
   const csv = el('button', { textContent: 'CSV', title: 'Save the selected stars with every catalogue column' }); csv.onclick = () => saveCsv('selection', S.n, when => { obsNights(); const ks = Object.keys(CAT).filter(k => k !== 'shard'), L = [...csvHeader(S.n, [], when), ks.join(',')]; for (let i = 0; i < N; i++) if (mask[i]) L.push(ks.map(k => { const v = typeof CAT[k][i] === 'number' && SCALE[k] ? CAT[k][i] / unscale(k) : CAT[k][i]; return v === null ? '' : /[",\n#]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v; }).join(',')); return L.join('\n'); });
   const table = el('button', { type: 'button', textContent: 'Table & plot', title: 'The selected stars as a table with the columns you choose (CSV export), and a scatter plot of any two columns' }); table.onclick = openTablePlot;
   const count = el('span', { id: 'count' }); count.setAttribute('aria-live', 'polite');
-  F.append(w, filterLabel('Show', set), about, filterLabel('Dec &gt; (°)', decmin, 'Only stars north of this declination; empty = no limit'), filterLabel('Dec &lt; (°)', decmax, 'Only stars south of this declination; empty = no limit'), filterLabel('Color', col), filterLabel('Orbit', orb), reset, csv, table,
+  F.append(w, filterLabel('Show', set), about, filterLabel('Dec &gt; (°)', decmin, 'Only stars north of this declination; empty = no limit'), filterLabel('Dec &lt; (°)', decmax, 'Only stars south of this declination; empty = no limit'), filterLabel('Color', col), reset, csv, table,
     el('span', { id: 'chip' }), count, aboutBox, drawer, el('span', { id: 'hint', textContent: 'Click a star for its details. Drag to pan or hold ⌘/Ctrl and scroll to zoom.' }), el('div', { id: 'colhelp' }));
   $('#chip').onclick = clearCustom; syncCriteria();
 }
@@ -1555,6 +1554,8 @@ function tpTable(reorder = true) {
 }
 // ------------------------------------------------------------------ CSV header: the parent sample and every cut that selects the exported stars
 // Lines start with '#' (pandas and astropy: comment='#'; fields holding '#' are quoted) and hold no commas, so a spreadsheet keeps each in one cell.
+// the app's name: index.html's application-name (left empty on the public site); it starts the CSV header and the file names
+const APP_NAME = (document.querySelector('meta[name="application-name"]')?.content || '').trim();
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], two = n => String(n).padStart(2, '0');
 const downloadStamp = d => `${two(d.getFullYear() % 100)}${MONTHS[d.getMonth()]}${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}`;   // 26Dec14_1721, local time
 const utcOffset = d => { const m = -d.getTimezoneOffset(), h = Math.trunc(Math.abs(m) / 60), r = Math.abs(m) % 60; return `UTC${m < 0 ? '-' : '+'}${h}${r ? ':' + two(r) : ''}`; };
@@ -1588,7 +1589,7 @@ function selectionCuts() {                                            // every s
 function csvHeader(rows, extra = [], when = new Date()) {
   const P = META.parent, f = n => String(n ?? 0), cuts = selectionCuts();
   return [
-    `# Downloaded ${downloadStamp(when)} (local time; ${utcOffset(when)}) from the COMPASS Gaia ${String(META.release).toUpperCase()} web app; data built ${META.built}`,
+    `# Downloaded ${downloadStamp(when)} (local time; ${utcOffset(when)}) from the ${APP_NAME ? APP_NAME + ' ' : ''}Gaia ${String(META.release).toUpperCase()}${APP_NAME ? '' : ' planet-candidates'} web app; data built ${META.built}`,
     P ? `# Parent sample: ${f(P.n.parent)} stars in at least one of: the NSS parent sample (astrometric nss_masses rows with m2_lower < 0.1 Msun; ${f(P.n.nss)} stars), `
       + `the exoplanet-pipeline parent sample (loose sample of the K1A0 validation table; ${f(P.n.k1a0)}), the Gaia exoplanet catalogue (astrometric; ${f(P.n.exo)})`
       : `# Parent sample: ${f(N)} stars`,
@@ -1604,7 +1605,7 @@ function notify(html, ms = 0) {
   clearTimeout(notify.timer); box.innerHTML = html; box.hidden = false; if (ms) notify.timer = setTimeout(() => box.hidden = true, ms);
 }
 function saveCsv(kind, rows, build) {
-  const when = new Date(), file = `compass_${META.release}_${kind}_${downloadStamp(when)}.csv`, n = `${rows.toLocaleString()} ${rows === 1 ? 'star' : 'stars'}`;
+  const when = new Date(), file = `${(APP_NAME || 'gaia').toLowerCase().replace(/\W+/g, '_')}_${META.release}_${kind}_${downloadStamp(when)}.csv`, n = `${rows.toLocaleString()} ${rows === 1 ? 'star' : 'stars'}`;
   notify(`Preparing <b>${file}</b> (${n}) …`);
   requestAnimationFrame(() => setTimeout(() => {                       // let the notice paint before the CSV is built
     const blob = new Blob([build(when)], { type: 'text/csv;charset=utf-8' }), url = URL.createObjectURL(blob), link = el('a', { href: url, download: file });
