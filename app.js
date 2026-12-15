@@ -1360,6 +1360,8 @@ function filters() {
   const set = selectState('set', Object.entries(SETS).map(([key, v]) => { let n = 0; for (let i = 0; i < N; i++) if (v[1](i)) n++; return [key, `${v[0]}: ${n.toLocaleString()}`]; })); set.id = 'show-set';
   const about = el('button', { type: 'button', textContent: 'ⓘ', title: 'How the parent sample is selected from Gaia DR4' }), aboutBox = el('div', { className: 'readme', hidden: true });
   about.onclick = () => { aboutBox.hidden = !aboutBox.hidden; if (!aboutBox.hidden) aboutBox.innerHTML = readme(); };
+  const fitAbout = el('button', { type: 'button', textContent: 'ⓘ', title: 'Which stars have Δχ² and our fits' }), fitBox = el('div', { className: 'readme', hidden: true });
+  fitAbout.onclick = () => { fitBox.hidden = !fitBox.hidden; if (!fitBox.hidden) fitBox.innerHTML = fitNote(); };
   const decIn = (key, placeholder) => { const input = el('input', { type: 'number', step: 'any', min: -90, max: 90, placeholder, className: 'dec-input' }); input.oninput = () => { S[key] = input.valueAsNumber; applyFilter(); }; return input; };
   const decmin = decIn('decmin', '−90'), decmax = decIn('decmax', '+90');
   const col = selectState('color', Object.entries(COLORBY).map(([key, v]) => [key, v.text]));
@@ -1394,8 +1396,8 @@ function filters() {
   const csv = el('button', { textContent: 'CSV', title: 'Save the selected stars with every catalogue column' }); csv.onclick = () => saveCsv('selection', S.n, when => { obsNights(); const ks = Object.keys(CAT).filter(k => k !== 'shard'), L = [...csvHeader(S.n, [], when), ks.join(',')]; for (let i = 0; i < N; i++) if (mask[i]) L.push(ks.map(k => { const v = typeof CAT[k][i] === 'number' && SCALE[k] ? CAT[k][i] / unscale(k) : CAT[k][i]; return v === null ? '' : /[",\n#]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v; }).join(',')); return L.join('\n'); });
   const table = el('button', { type: 'button', textContent: 'Table & plot', title: 'The selected stars as a table with the columns you choose (CSV export), and a scatter plot of any two columns' }); table.onclick = openTablePlot;
   const count = el('span', { id: 'count' }); count.setAttribute('aria-live', 'polite');
-  F.append(w, filterLabel('Show', set), about, filterLabel('Dec &gt; (°)', decmin, 'Only stars north of this declination; empty = no limit'), filterLabel('Dec &lt; (°)', decmax, 'Only stars south of this declination; empty = no limit'), filterLabel('Color', col), reset, csv, table,
-    el('span', { id: 'chip' }), count, aboutBox, drawer, el('span', { id: 'hint', textContent: 'Click a star for its details. Drag to pan or hold ⌘/Ctrl and scroll to zoom.' }), el('div', { id: 'colhelp' }));
+  F.append(w, filterLabel('Show', set), about, filterLabel('Dec &gt; (°)', decmin, 'Only stars north of this declination; empty = no limit'), filterLabel('Dec &lt; (°)', decmax, 'Only stars south of this declination; empty = no limit'), filterLabel('Color', col), fitAbout, reset, csv, table,
+    el('span', { id: 'chip' }), count, aboutBox, fitBox, drawer, el('span', { id: 'hint', textContent: 'Click a star for its details. Drag to pan or hold ⌘/Ctrl and scroll to zoom.' }), el('div', { id: 'colhelp' }));
   $('#chip').onclick = clearCustom; syncCriteria();
 }
 // ------------------------------------------------------------------ the Gaia selection criteria: presets, shared box, NSS box, AND/OR, K1A0 box
@@ -1468,6 +1470,20 @@ function readme() {                                                 // how the p
     m<sub>2,lower</sub> &lt; 0.1 M<sub>☉</sub> (≈105 M<sub>Jup</sub>, <code>nss_masses</code>).</li>
     <li><b>Exoplanet-pipeline parent sample</b>, ${f(P.n.k1a0)} stars: the loose sample of the K1A0 validation table.</li>
     <li><b>Gaia exoplanet catalogue</b>, ${f(P.n.exo)} stars: its astrometric candidates.</li></ul>`;
+}
+function fitNote() {                                                // which stars have Δχ² and our fits (META.epoch, d5 epoch_summary)
+  const E = META.epoch, f = n => (n ?? 0).toLocaleString();
+  if (!E) return '<p>No epoch-astrometry summary in this build.</p>';
+  const g = k => `${f(E.groups[k][0])} stars, ${f(E.groups[k][1])} fitted`, rest = E.union[0] - E.union[1], other = E.fitted - E.union[1];
+  return `<p><b>Δχ² and our fits.</b> Δχ² and the other fit values (masses, K, the f_ columns) come from our fit to Gaia's epoch astrometry.
+    The app holds epoch astrometry for the ${f(E.union[0])} stars in at least one of:</p>
+    <ul><li><b>Gaia exoplanet catalogue</b> (astrometric candidates): ${g('exo')};</li>
+    <li><b>K1A0 loose table</b> with M<sub>2,dark</sub> &lt; 80 M<sub>Jup</sub> or in the gold sample: ${g('k1a0')};</li>
+    <li><b>nss_two_body_orbit</b> solutions in the release-day cut (Orbital or AstroSpectro solution, ϖ &gt; 0, and mass function
+    (a<sub>0</sub>/ϖ)<sup>3</sup>/(P/yr)<sup>2</sup> &lt; 1.5×10<sup>−4</sup> M<sub>☉</sub> at significance ≥ 5, or &lt; 4.9×10<sup>−4</sup> M<sub>☉</sub>
+    at significance ≥ 3 and G &lt; 11): ${g('net')}.</li></ul>
+    <p>${f(E.union[1])} of them are fitted${rest ? `; for the other ${f(rest)}, the app holds no epoch astrometry (Gaia's archive returned none for most of them)` : ''}${other > 0 ? `. ${f(other)} stars outside these groups are fitted too` : ''}.
+    Every other star has no epoch astrometry in the app, so no Δχ²: coloured by Δχ², such stars are open circles.</p>`;
 }
 // ------------------------------------------------------------------ table and plot of the selected stars (user, 11 Dec 2026)
 // As in the NASA Exoplanet Archive: choose columns, sort, export the table; plot any two numeric columns, coloured by a third.
@@ -1652,9 +1668,20 @@ function tpPlot() {
   $('#tp-pnote').textContent = `${shown.toLocaleString()} of ${S.n.toLocaleString()} selected stars have both values${TP.lx || TP.ly ? ' (positive on log axes)' : ''}` + (TP.c && coloured < shown ? `; ${(shown - coloured).toLocaleString()} without ${TP.c} are open circles` : '') + '.';
 }
 function splitter() {
-  const bar = $('#bar'), t = $('#top'), b = $('#bottom'); let st = null, big = false; const set = f => { t.style.flex = `1 1 ${f * 100}%`; b.style.flex = `1 1 ${(1 - f) * 100}%`; };
-  bar.addEventListener('pointerdown', e => { if (e.target.tagName === 'BUTTON' || e.target.tagName === 'A') return; st = { y: e.clientY, h: t.getBoundingClientRect().height, H: t.getBoundingClientRect().height + b.getBoundingClientRect().height }; bar.setPointerCapture(e.pointerId); }); bar.addEventListener('pointermove', e => { if (st) set(Math.max(.02, Math.min(.96, (st.h + e.clientY - st.y) / st.H))); }); bar.addEventListener('pointerup', () => st = null);
-  $('#max').onclick = () => { big = !big; set(big ? .04 : .52); }; $('#godetail').onclick = () => $('#bottom').scrollIntoView({ behavior: 'smooth' }); const step = k => { const d = A(COLORBY[S.color].key), o = []; for (let i = 0; i < N; i++) if (mask[i]) o.push(i); o.sort((x, y) => (fin(d[y]) ? d[y] : -1) - (fin(d[x]) ? d[x] : -1)); if (!o.length) return; const c = o.indexOf(S.sel); select(o[c < 0 ? 0 : (c + k + o.length) % o.length]); };
+  // The star panel (#bottom) can grow up to the top of the window: the plots (#top) give way first, then the header with the filters
+  // shrinks under it (and scrolls). hb: the panel's height in px, or null for the default split (style.css).
+  const bar = $('#bar'), t = $('#top'), b = $('#bottom'), head = document.querySelector('header'), small = matchMedia('(max-width:900px),(max-height:760px)');
+  let st = null, big = false, hb = null;
+  const apply = () => {
+    head.style.maxHeight = ''; head.hidden = false; t.style.padding = '';
+    if (hb === null || small.matches) { t.style.flex = b.style.flex = ''; return; }
+    const room = innerHeight - bar.offsetHeight, natural = head.offsetHeight; hb = Math.max(40, Math.min(room, hb));
+    const above = room - hb; if (above <= natural) { t.style.padding = '0'; if (above < 16) head.hidden = true; else head.style.maxHeight = `${above}px`; }
+    t.style.flex = '1 1 0'; b.style.flex = `0 0 ${head.hidden ? room : hb}px`;
+  };
+  addEventListener('resize', apply); small.addEventListener('change', apply); head.addEventListener('toggle', apply, true);
+  bar.addEventListener('pointerdown', e => { if (e.target.tagName === 'BUTTON' || e.target.tagName === 'A' || small.matches) return; st = { y: e.clientY, h: b.getBoundingClientRect().height }; bar.setPointerCapture(e.pointerId); }); bar.addEventListener('pointermove', e => { if (st) { hb = st.h - (e.clientY - st.y); big = false; apply(); } }); bar.addEventListener('pointerup', () => st = null);
+  $('#max').onclick = () => { big = !big; hb = big ? innerHeight : null; apply(); }; $('#godetail').onclick = () => $('#bottom').scrollIntoView({ behavior: 'smooth' }); const step = k => { const d = A(COLORBY[S.color].key), o = []; for (let i = 0; i < N; i++) if (mask[i]) o.push(i); o.sort((x, y) => (fin(d[y]) ? d[y] : -1) - (fin(d[x]) ? d[x] : -1)); if (!o.length) return; const c = o.indexOf(S.sel); select(o[c < 0 ? 0 : (c + k + o.length) % o.length]); };
   $('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1); $('#closedetail').onclick = closeDetail; document.addEventListener('keydown', e => { if (e.key === 'Escape' && TPM && !TPM.hidden) { closeTablePlot(); return; } if (e.key === 'Escape') closeDetail(); if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); });
 }
 build(); applyFilter();

@@ -17,7 +17,8 @@ while; the browser keeps it for later visits. The page uses about 1 GB of memory
 - **Filters**: Gaia's selection criteria (shared, NSS and exoplanet-pipeline boxes, with buttons for Gaia's published lists), limits on
   brightness, host star and archival data, and Gaia's catalogue flags. Every filter reads a value published by Gaia or found by a
   cross-match; our orbit fits (Δχ², masses, K) appear in the colours, Table & plot and the star pages. The population
-  plots show Gaia's catalogue orbits.
+  plots show Gaia's catalogue orbits. **ⓘ** beside Color says which stars have Δχ²: those whose epoch astrometry the app holds (Gaia's exoplanet
+  catalogue; the K1A0 loose table with M<sub>2,dark</sub> < 80 M<sub>Jup</sub> or gold; a cut on nss_two_body_orbit).
 - **Table & plot**: choose columns, plot any two, and **Export CSV** (the ticked columns). Each star's Gaia DR2 and DR3 source IDs are
   the columns `dr2_source_id` and `dr3_source_id` under *Identifiers*; `source_id` is the DR4 ID. *Observable nights (Keck, La Silla)*
   gives each star's usable nights and date windows in Keck 2027A and 2027B and La Silla 2027A and 2027B (ESO Periods 119 and 120):
@@ -26,7 +27,8 @@ while; the browser keeps it for later visits. The page uses about 1 GB of memory
   download time (for example `26Dec14_1721`, local time, also in the file name, as in `gaia_dr4_selection_26Dec14_1721.csv`), the parent sample and every cut that selects the
   exported stars. A notice at the bottom right shows while the file is prepared and downloaded. Read the files with
   `pd.read_csv(f, comment='#')` or `Table.read(f, format='ascii.csv', comment='#')`.
-- Click a star for its page: orbit, epoch astrometry, host star, cross-matches, archival RVs and observability.
+- Click a star for its page: orbit, epoch astrometry, host star, cross-matches, archival RVs and observability. Drag the star's bar
+  up to enlarge it over the plots, header and filters; ⤢ fills the window and restores the split.
 
 ## What is in this repository
 
